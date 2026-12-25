@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { Media } from "@prisma/client";
 import { requireOwnerApi } from "@/lib/auth/owner";
 import { prisma } from "@/lib/prisma";
 import { serializeMediaList } from "@/lib/media/serializer";
@@ -25,7 +26,9 @@ export async function GET(
     return NextResponse.json({ error: "Album not found." }, { status: 404 });
   }
 
-  const media = await serializeMediaList(album.items.map((i) => i.media));
+  const media = await serializeMediaList(
+    album.items.map((i: { media: Media }) => i.media)
+  );
 
   return NextResponse.json({
     album: {

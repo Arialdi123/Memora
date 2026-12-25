@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { Album, Media } from "@prisma/client";
 import { requireOwnerApi } from "@/lib/auth/owner";
 import { prisma, isDatabaseConfigured } from "@/lib/prisma";
 import { getStorageProvider } from "@/lib/storage";
@@ -33,8 +34,14 @@ export async function GET() {
       storage = null;
     }
 
+    type AlbumWithCover = Album & {
+      coverMedia: Media | null;
+      _count: { items: number };
+      items: { media: Media }[];
+    };
+
     const serialized = await Promise.all(
-      albums.map(async (album) => {
+      (albums as AlbumWithCover[]).map(async (album: AlbumWithCover) => {
         const coverSource = album.coverMedia ?? album.items[0]?.media ?? null;
         let coverUrl: string | null = null;
         if (storage && coverSource) {

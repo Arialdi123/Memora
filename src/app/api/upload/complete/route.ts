@@ -139,7 +139,8 @@ export async function POST(request: Request) {
 
     const actualSize = BigInt(head.contentLength ?? Number(session.fileSize));
 
-    const createdMedia = await prisma.$transaction(async (tx) => {
+    const createdMedia = await prisma.$transaction(
+      async (tx: Prisma.TransactionClient) => {
       const media = await tx.media.create({
         data: {
           id: mediaId,

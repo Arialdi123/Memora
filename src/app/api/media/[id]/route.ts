@@ -126,7 +126,7 @@ export async function DELETE(
 
     await storage.deleteObjects(keysToDelete);
 
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.media.delete({ where: { id: existing.id } });
 
       const usage = await tx.storageUsage.findUnique({

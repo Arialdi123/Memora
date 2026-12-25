@@ -31,7 +31,7 @@ export async function POST(
     });
 
     await prisma.albumMedia.createMany({
-      data: ownedMedia.map((m) => ({
+      data: ownedMedia.map((m: { id: string }) => ({
         albumId: album.id,
         mediaId: m.id,
       })),

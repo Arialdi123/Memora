@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { Media } from "@prisma/client";
 import JSZip from "jszip";
 import { requireOwnerApi } from "@/lib/auth/owner";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
     };
 
     let archiveName = "memora-memories.zip";
-    let items;
+    let items: Media[];
 
     if (body.albumId) {
       const album = await prisma.album.findFirst({
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Album not found." }, { status: 404 });
       }
       archiveName = `${album.title.replace(/[^a-zA-Z0-9._-]/g, "_") || "album"}.zip`;
-      items = album.items.map((i) => i.media);
+      items = album.items.map((i: { media: Media }) => i.media);
     } else if (Array.isArray(body.mediaIds) && body.mediaIds.length > 0) {
       items = await prisma.media.findMany({
         where: {
@@ -63,7 +64,10 @@ export async function POST(request: Request) {
     }
 
     // Safety cap for synchronous serverless ZIP export (500 MB)
-    const totalBytes = items.reduce((acc, m) => acc + Number(m.fileSize), 0);
+    const totalBytes = items.reduce(
+      (acc: number, m: Media) => acc + Number(m.fileSize),
+      0
+    );
     if (totalBytes > 500 * 1024 * 1024) {
       return NextResponse.json(
         {
