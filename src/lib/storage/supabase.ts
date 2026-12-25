@@ -21,9 +21,13 @@ export class SupabaseStorageProvider implements StorageProvider {
   private readonly bucket: string;
 
   constructor() {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const bucket = process.env.SUPABASE_STORAGE_BUCKET || "memora-private";
+    const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const url = rawUrl
+      ?.trim()
+      .replace(/\/rest\/v1\/?$/i, "")
+      .replace(/\/+$/, "");
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    const bucket = process.env.SUPABASE_STORAGE_BUCKET?.trim() || "memora-private";
 
     if (!url || !serviceRoleKey || url.includes("your-project-ref.supabase.co")) {
       throw new Error(
