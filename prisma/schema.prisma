@@ -1,0 +1,201 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MediaType {
+  PHOTO
+  VIDEO
+}
+
+enum FitMode {
+  FIT
+  FILL
+}
+
+enum GalleryLayout {
+  MASONRY
+  GRID
+  ORIGINAL
+}
+
+enum ThumbnailSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum SortOrder {
+  NEWEST
+  OLDEST
+  LARGEST
+  SMALLEST
+}
+
+enum ThemePreference {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+enum UploadStatus {
+  PENDING
+  UPLOADING
+  VERIFIED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id             String          @id @db.Uuid
+  email          String          @unique
+  displayName    String?
+  avatarUrl      String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  media          Media[]
+  albums         Album[]
+  settings       UserSettings?
+  uploadSessions UploadSession[]
+  storageUsage   StorageUsage?
+
+  @@map("users")
+}
+
+model Media {
+  id                 String       @id @default(uuid()) @db.Uuid
+  userId             String       @db.Uuid
+  originalFilename   String
+  storageKey         String       @unique
+  thumbnailKey       String?
+  mimeType           String
+  mediaType          MediaType
+  fileSize           BigInt
+  checksumSha256     String?
+  width              Int?
+  height             Int?
+  aspectRatio        Float?
+  durationSeconds    Float?
+  codec              String?
+  captureTimestamp   DateTime
+  uploadTimestamp    DateTime     @default(now())
+  exifData           Json?
+  cameraModel        String?
+  locationLat        Float?
+  locationLng        Float?
+  deviceInfo         String?
+  caption            String?
+  isFavorite         Boolean      @default(false)
+  favoritedAt        DateTime?
+
+  // Non-destructive display metadata (originals in R2 are never modified)
+  displayAspectRatio String       @default("ORIGINAL")
+  displayFitMode     FitMode      @default(FIT)
+  cropConfig         Json?
+
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  albumItems         AlbumMedia[]
+  coverForAlbums     Album[]      @relation("AlbumCover")
+
+  @@index([userId, captureTimestamp(sort: Desc)])
+  @@index([userId, uploadTimestamp(sort: Desc)])
+  @@index([userId, mediaType, captureTimestamp(sort: Desc)])
+  @@index([userId, isFavorite, captureTimestamp(sort: Desc)])
+  @@index([userId, checksumSha256])
+  @@map("media")
+}
+
+model Album {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @db.Uuid
+  title        String
+  description  String?
+  coverMediaId String?      @db.Uuid
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coverMedia   Media?       @relation("AlbumCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  items        AlbumMedia[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("albums")
+}
+
+model AlbumMedia {
+  id       String   @id @default(uuid()) @db.Uuid
+  albumId  String   @db.Uuid
+  mediaId  String   @db.Uuid
+  position Int      @default(0)
+  addedAt  DateTime @default(now())
+
+  album    Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  media    Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([albumId, mediaId])
+  @@index([albumId, position])
+  @@index([mediaId])
+  @@map("album_media")
+}
+
+model UserSettings {
+  id                 String          @id @default(uuid()) @db.Uuid
+  userId             String          @unique @db.Uuid
+  defaultLayout      GalleryLayout   @default(ORIGINAL)
+  defaultAspectRatio String          @default("ORIGINAL")
+  defaultFitMode     FitMode         @default(FIT)
+  thumbnailSize      ThumbnailSize   @default(MEDIUM)
+  defaultSort        SortOrder       @default(NEWEST)
+  theme              ThemePreference @default(SYSTEM)
+  storageQuotaBytes  BigInt?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model UploadSession {
+  id             String       @id @default(uuid()) @db.Uuid
+  userId         String       @db.Uuid
+  filename       String
+  mimeType       String
+  fileSize       BigInt
+  checksumSha256 String?
+  storageKey     String       @unique
+  status         UploadStatus @default(PENDING)
+  errorMessage   String?
+  mediaId        String?      @db.Uuid
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, createdAt(sort: Desc)])
+  @@map("upload_sessions")
+}
+
+model StorageUsage {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @unique @db.Uuid
+  totalBytes BigInt   @default(0)
+  photoBytes BigInt   @default(0)
+  videoBytes BigInt   @default(0)
+  totalItems Int      @default(0)
+  photoCount Int      @default(0)
+  videoCount Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("storage_usage")
+}
