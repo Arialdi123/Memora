@@ -1,5 +1,6 @@
 import type { StorageProvider } from "./provider";
 import { R2StorageProvider } from "./r2";
+import { SupabaseStorageProvider } from "./supabase";
 
 let cachedProvider: StorageProvider | null = null;
 
@@ -11,6 +12,9 @@ export function getStorageProvider(): StorageProvider {
     case "r2":
     case "s3":
       cachedProvider = new R2StorageProvider();
+      return cachedProvider;
+    case "supabase":
+      cachedProvider = new SupabaseStorageProvider();
       return cachedProvider;
     default:
       throw new Error(`Unsupported STORAGE_PROVIDER: ${providerName}`);
