@@ -1,87 +1,87 @@
-# MEMORA — Personal Private Cloud Memory Archive
+# MEMORA — Arsip Memori Cloud Pribadi
 
 > **"Your moments, always within reach."**  
-> *Capture today. Keep it forever. Revisit anytime.*
+> *Abadikan hari ini. Simpan selamanya. Kunjungi kembali kapan saja.*
 
-MEMORA is a single-owner, private cloud-based archive for storing, organizing, and revisiting personal photos and videos at original quality. Unlike social media platforms, MEMORA has **no public registration, no social feeds, no public profiles, and no public sharing links**.
-
----
-
-## Architecture Overview
-
-- **Frontend & Backend**: Next.js (App Router, TypeScript, Tailwind CSS, Lucide icons)
-- **Authentication**: Supabase Auth (Email/Password, Password Reset, optional Google OAuth) with strict server-side single-owner enforcement (`MEMORA_OWNER_EMAIL` / `MEMORA_OWNER_USER_ID`)
-- **Database**: Supabase PostgreSQL + Prisma ORM (`users`, `media`, `albums`, `album_media`, `user_settings`, `upload_sessions`, `storage_usage`) + Supabase Row Level Security (`supabase/rls.sql`)
-- **Cloud Storage**: Cloudflare R2 private bucket via S3-compatible API behind a provider-agnostic `StorageProvider` interface (`src/lib/storage/provider.ts`)
-- **Media Processing**: `sharp` + `exifr` for server-side image thumbnails and EXIF extraction; browser `<video>` + `<canvas>` frame extraction for video thumbnails without server FFmpeg overhead
-- **Exports**: Short-lived signed download URLs for original files + server-side `jszip` export for multi-file and album ZIPs
+**MEMORA** adalah aplikasi arsip pribadi berbasis cloud untuk satu pemilik (*single-owner*) guna menyimpan, mengatur, dan mengunjungi kembali foto serta video pribadi dalam kualitas asli. Berbeda dengan media sosial, MEMORA **tidak memiliki pendaftaran publik, feed sosial, profil publik, ataupun tautan berbagi publik**.
 
 ---
 
-## 1. Prerequisites
+## Ringkasan Arsitektur
 
-- Node.js 20+ (recommended Node 22 LTS)
-- A [Supabase](https://supabase.com) project (Auth + PostgreSQL)
-- A [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket (Private, no public access)
-- (Optional) [Vercel](https://vercel.com) account for production hosting
+- **Frontend & Backend**: Next.js (App Router, TypeScript, Tailwind CSS, Lucide icons, PWA)
+- **Autentikasi**: Supabase Auth (Email/Password, Reset Password, opsional Google OAuth) dengan pembatasan pemilik tunggal di sisi server (`MEMORA_OWNER_EMAIL` / `MEMORA_OWNER_USER_ID`), atau mode lokal tanpa login (`MEMORA_DISABLE_AUTH=true`)
+- **Database**: Supabase PostgreSQL + Prisma ORM (`users`, `media`, `albums`, `album_media`, `user_settings`, `upload_sessions`, `storage_usage`) + Supabase Row Level Security ([`supabase/rls.sql`](supabase/rls.sql))
+- **Cloud Storage**: Bucket privat **Cloudflare R2** via API kompatibel S3 di balik antarmuka `StorageProvider` ([`src/lib/storage/provider.ts`](src/lib/storage/provider.ts)) agar penyedia storage mudah diganti di masa depan
+- **Pemrosesan Media**: `sharp` + `exifr` untuk pembuatan thumbnail gambar dan ekstraksi metadata EXIF; ekstraksi thumbnail frame video di browser melalui `<video>` + `<canvas>`
+- **Ekspor & Unduhan**: *Signed download URL* berjangka pendek untuk file asli + ekspor ZIP di sisi server (`jszip`) untuk banyak file sekaligus atau satu album penuh
 
 ---
 
-## 2. Installation
+## 1. Prasyarat
+
+- Node.js 20+ (disarankan Node 22 LTS)
+- Akun & project [Supabase](https://supabase.com) (PostgreSQL + Auth)
+- Bucket privat [Cloudflare R2](https://developers.cloudflare.com/r2/) (tanpa akses publik)
+- *(Opsional)* Akun [Vercel](https://vercel.com) untuk hosting produksi & akses PWA di HP
+
+---
+
+## 2. Instalasi
 
 ```bash
 npm install
 cp .env.example .env.local
 ```
 
-Fill in `.env.local` using the guides below.
+Lalu lengkapi isi `.env.local` menggunakan panduan di bawah ini.
 
 ---
 
-## 3. Supabase Configuration
+## 3. Konfigurasi Supabase (Database & Auth)
 
-1. Create a new Supabase project.
-2. **Disable Public Signups**:
-   - Go to **Authentication → Providers → Email** and disable **"Allow new users to sign up"** (or create your single owner user manually in **Authentication → Users → Add User**).
-   - If using Google OAuth, enable the Google provider and add `http://localhost:3000/auth/callback` and `https://your-domain.com/auth/callback` to **Authentication → URL Configuration → Redirect URLs**. Even if another Google account attempts to sign in, MEMORA's `/auth/callback` immediately rejects and signs out any user whose email does not match `MEMORA_OWNER_EMAIL`.
-3. **Copy Credentials** into `.env.local`:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `DATABASE_URL` (Transaction pooler, port `6543`)
-   - `DIRECT_URL` (Direct connection, port `5432`)
-   - `MEMORA_OWNER_EMAIL` (your exact owner email)
+1. Buat project baru di **[supabase.com](https://supabase.com)**.
+2. **Ambil Connection String Database**:
+   - Klik tombol **Connect** di dashboard Supabase (atau buka **Project Settings → Database**), pilih tab **ORMs → Prisma**:
+     - `DATABASE_URL`: salin URL **Transaction pooler** (port `6543`, `?pgbouncer=true`).
+     - `DIRECT_URL`: salin URL **Direct connection** / **Session pooler** (port `5432`).
+   - Ganti `[YOUR-PASSWORD]` dengan password database Anda.
+3. **Konfigurasi Auth (Opsional jika ingin pakai Login)**:
+   - Di **Authentication → Providers → Email**, matikan **"Allow new users to sign up"** lalu buat satu akun pemilik secara manual di **Authentication → Users → Add User**.
+   - Jika menggunakan Google OAuth, aktifkan provider Google dan tambahkan `http://localhost:3000/auth/callback` serta `https://domain-anda.vercel.app/auth/callback` pada **Authentication → URL Configuration → Redirect URLs**.
+   - Isi `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, dan `MEMORA_OWNER_EMAIL` di `.env.local`.
+   - *(Jika ingin membuka aplikasi tanpa halaman login, cukup set `MEMORA_DISABLE_AUTH=true` di `.env.local`.)*
 
 ---
 
-## 4. Database Migration & RLS
+## 4. Migrasi Database & RLS
 
-Push the Prisma schema to your Supabase PostgreSQL database:
+Push schema Prisma ke database Supabase PostgreSQL:
 
 ```bash
 npx prisma generate
 npx prisma db push
 ```
 
-Then open the **Supabase SQL Editor** and run [`supabase/rls.sql`](supabase/rls.sql) to enable Row Level Security policies on all tables.
+*(Opsional jika memakai Supabase Auth)* Buka **SQL Editor** di dashboard Supabase lalu jalankan isi file [`supabase/rls.sql`](supabase/rls.sql) untuk mengaktifkan Row Level Security pada seluruh tabel.
 
 ---
 
-## 5. Cloudflare R2 Configuration (Private Bucket)
+## 5. Konfigurasi Cloudflare R2 (Bucket Privat)
 
-1. In Cloudflare Dashboard, go to **R2 Object Storage → Create bucket** (e.g. `memora-private`).
-2. **Keep the bucket strictly private** (do **not** enable `r2.dev` public URLs or custom public domains).
-3. Go to **R2 → Manage R2 API Tokens → Create API Token** with **Object Read & Write** permissions scoped to `memora-private`.
-4. Copy `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, and `R2_ENDPOINT` into `.env.local`.
-5. **Configure CORS on the R2 bucket** (required for direct browser uploads via signed URLs):
-   In your R2 bucket **Settings → CORS Policy**, add:
+1. Di Cloudflare Dashboard, buka **R2 Object Storage → Create bucket** (misalnya `memora-private`).
+2. **Pastikan bucket tetap privat** (jangan aktifkan `r2.dev` public URL atau custom public domain).
+3. Buka **R2 → Manage R2 API Tokens → Create API Token** dengan izin **Object Read & Write** khusus untuk bucket `memora-private`.
+4. Salin `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, dan `R2_ENDPOINT` ke `.env.local`.
+5. **Atur CORS Policy pada Bucket R2** (wajib agar browser dapat meng-upload langsung ke R2 menggunakan *signed URL*):
+   Di **Settings → CORS Policy** bucket R2 Anda, tambahkan:
 
    ```json
    [
      {
        "AllowedOrigins": [
          "http://localhost:3000",
-         "https://your-memora-domain.vercel.app"
+         "https://project-memora-anda.vercel.app"
        ],
        "AllowedMethods": ["GET", "PUT", "HEAD"],
        "AllowedHeaders": ["Content-Type", "Content-Length"],
@@ -93,33 +93,38 @@ Then open the **Supabase SQL Editor** and run [`supabase/rls.sql`](supabase/rls.
 
 ---
 
-## 6. Local Development & Testing
+## 6. Menjalankan di Lokal & Pengujian
 
 ```bash
-# Start development server
+# Menjalankan server development
 npm run dev
 
-# Run unit tests
+# Menjalankan unit test
 npm test
 
-# Typecheck & production build check
+# Verifikasi build produksi
 npm run build
 ```
 
----
-
-## 7. Production Deployment (Vercel)
-
-1. Push your repository to GitHub/GitLab.
-2. Import the project in Vercel.
-3. Add all variables from `.env.example` to **Vercel → Project Settings → Environment Variables**.
-4. Ensure `NEXT_PUBLIC_APP_URL` matches your production domain and update your R2 CORS policy and Supabase Redirect URLs with your production URL.
-5. Deploy!
+Buka **http://localhost:3000** di browser Anda.
 
 ---
 
-## 8. Backup, Recovery & Cost Considerations
+## 7. Deploy ke Vercel & Install PWA di HP
 
-- **Cloudflare R2 Cost**: R2 charges \$0.015/GB-month for storage with **$0 egress fees**, making original-quality photo and video downloads and streaming highly cost-effective.
-- **Database Backups**: Enable Supabase automated daily backups (or run `pg_dump` against `DIRECT_URL`) so metadata, captions, albums, and non-destructive aspect ratio/crop settings are backed up.
-- **Object Storage Durability**: Original media lives in `originals/<userId>/<year>/<month>/...` in R2. Never run destructive bucket policies without a verified backup.
+1. Push repository ini ke GitHub.
+2. Buka [vercel.com/new](https://vercel.com/new), pilih repository Anda pada bagian **Import Git Repository**, lalu klik **Import**.
+3. Masukkan seluruh variabel environment dari `.env.example` ke **Vercel → Project Settings → Environment Variables** (tambahkan `MEMORA_DISABLE_AUTH=true` jika ingin tanpa login).
+4. Pastikan `NEXT_PUBLIC_APP_URL` sesuai dengan domain Vercel Anda, lalu perbarui **CORS Policy** di R2 dan **Redirect URLs** di Supabase dengan domain produksi tersebut.
+5. Klik **Deploy**.
+6. **Install sebagai PWA di HP**:
+   - **Android (Chrome)**: Buka URL HTTPS Vercel Anda → menu `⋮` → **Install app / Tambahkan ke layar utama**.
+   - **iPhone / iPad (Safari)**: Buka URL HTTPS Vercel Anda → tombol **Share** → **Add to Home Screen**.
+
+---
+
+## 8. Strategi Backup, Pemulihan & Pertimbangan Biaya
+
+- **Biaya Cloudflare R2**: R2 mengenakan biaya penyimpanan sekitar \$0,015/GB-bulan dengan **$0 biaya egress (unduh)**, sehingga sangat hemat untuk mengunduh atau memutar foto dan video berkualitas asli.
+- **Backup Database**: Aktifkan backup harian otomatis di Supabase (atau jalankan `pg_dump` menggunakan `DIRECT_URL`) agar seluruh metadata, caption, album, serta pengaturan rasio aspek tetap aman.
+- **Ketahanan File Asli**: Seluruh file asli disimpan di `originals/<userId>/<tahun>/<bulan>/...` di dalam bucket privat R2 dan tidak pernah ditimpa oleh pengaturan crop/rasio tampilan.
